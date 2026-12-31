@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tests</title>
+  <style>body { font: 1rem/1.5 system-ui, sans-serif; margin: 1.5rem; }</style>
+</head>
+<body>
+  <h1 id="bilan">Tests en cours…</h1>
+  <ul id="liste"></ul>
+  <script src="../regles/regles-sante.js"></script>
+  <script src="../regles/fiches-macros.js"></script>
+  <script src="../js/imc.js"></script>
+  <script src="../js/profil.js"></script>
+  <script>
+    var total = 0, echecs = 0;
+    function verifier(nom, obtenu, attendu) {
+      var ok = JSON.stringify(obtenu) === JSON.stringify(attendu);
+      total++; if (!ok) echecs++;
+      var li = document.createElement("li");
+      li.textContent = (ok ? "OK : " : "ÉCHEC : ") + nom +
+        (ok ? "" : " (obtenu " + JSON.stringify(obtenu) + ", attendu " + JSON.stringify(attendu) + ")");
+      document.getElementById("liste").append(li);
+    }
+    function cat(imc) { return Imc.categorie(imc).id; }
+
+    // Calcul et limites des catégories
+    verifier("72 kg et 165 cm donnent 26,4", Imc.formater(Imc.calculer(72, 165)), "26,4");
+    verifier("18,49 : insuffisance", cat(18.49), "insuffisance");
+    verifier("18,5 : normale", cat(18.5), "normale");
+    verifier("24,99 : normale", cat(24.99), "normale");
+    verifier("25 : surpoids", cat(25), "surpoids");
+    verifier("29,99 : surpoids", cat(29.99), "surpoids");
+    verifier("30 : obésité", cat(30), "obesite");
+    verifier("24,96 s'affiche 24,9", Imc.formater(24.96), "24,9");
+    var limites = 0;
+    for (var t = 100; t <= 250; t++) [18.5, 25, 30].forEach(function (s) {
+      var imc = Imc.calculer(s * t * t / 10000, t);
+      if (Imc.categorie(imc).min !== s || Imc.formater(imc) !== s.toFixed(1).replace(".", ",")) limites++;
+    });
+    verifier("limites exactes pour toutes les tailles de 100 à 250 cm", limites, 0);
+
+    // Saisie
+    verifier("virgule acceptée", Imc.lirePoids("68,5"), 68.5);
+    verifier("1,72 compris comme 172 cm", Imc.lireTaille("1,72"), 172);
+    verifier("texte refusé", Imc.lirePoids("abc"), null);
+    verifier("vide refusé", Imc.lireTaille(""), null);
+    verifier("poids nul refusé", Imc.lirePoids("0"), null);
+    verifier("âge à virgule refusé", Imc.lireAge("25,5"), null);
+
+    // Garde-fous
+    function ids(g, tr, imc, age) {
+      return Profil.objectifsDisponibles({ grossesse: g, trouble: tr }, imc, age === undefined ? 40 : age).map(function (o) { return o.id; });
+    }
+    var base = ["proteines", "sucre", "sel"];
+    verifier("IMC 22 : tous les objectifs", ids("non", "non", 22), ["masse-grasse", "muscle"].concat(base));
+    verifier("IMC 18,5 : perte possible", ids("non", "non", 18.5).indexOf("masse-grasse") !== -1, true);
+    verifier("IMC 18,4 : pas de perte", ids("non", "non", 18.4), ["muscle"].concat(base));
+    verifier("IMC inconnu : pas de perte", ids("non", "non", null), ["muscle"].concat(base));
+    verifier("grossesse : pas d'objectif corporel", ids("oui", "non", 28), base);
+    verifier("trouble alimentaire : pas d'objectif corporel", ids("non", "oui", 28), base);
+    verifier("sans réponse : pas d'objectif corporel", ids("non", "sans-reponse", 28), base);
+
+    function perte(imc, age) { return ids("non", "non", imc, age).indexOf("masse-grasse") !== -1; }
+    verifier("70 ans, IMC 21,9 : pas de perte", perte(21.9, 70), false);
+    verifier("70 ans, IMC 22 : perte possible", perte(22, 70), true);
+    verifier("69 ans, IMC 21,9 : perte possible", perte(21.9, 69), true);
+    verifier("85 ans, IMC 18,5 : pas de perte", perte(18.5, 85), false);
+    function garde(age, poids) {
+      return Profil.nettoyer({ age: age, tailleCm: 165, poidsKg: poids, objectifs: ["masse-grasse", "sel"] }).objectifs;
+    }
+    verifier("ancien profil de 75 ans, IMC 20 : perte retirée", garde(75, 55), ["sel"]);
+    verifier("ancien profil de 75 ans, IMC 26 : perte gardée", garde(75, 72), ["masse-grasse", "sel"]);
+    verifier("ancien profil de 40 ans, IMC 20 : perte gardée", garde(40, 55), ["masse-grasse", "sel"]);
+
+    // Enregistrement, dans une fausse mémoire pour ne pas toucher à ton vrai profil
+    var boite = {};
+    var fausse = {
+      getItem: function (c) { return c in boite ? boite[c] : null; },
+      setItem: function (c, v) { boite[c] = v; },
+      removeItem: function (c) { delete boite[c]; }
+    };
+    Profil.enregistrer({ age: 30, tailleCm: 170, poidsKg: 65, objectifs: ["sel", "inconnu"], grossesse: "oui", trouble: "oui" }, fausse);
+    verifier("seuls les champs prévus sont enregistrés", JSON.parse(boite[Profil.CLE]),
+      { version: 1, age: 30, tailleCm: 170, poidsKg: 65, grandTexte: null, objectifs: ["sel"] });
+    Profil.effacer(fausse);
+    verifier("effacement complet", Object.keys(boite).length, 0);
+    boite[Profil.CLE] = "{abîmé";
+    verifier("contenu abîmé ignoré", Profil.lire(fausse), null);
+
+    // Texte agrandi
+    verifier("69 ans : texte normal", Profil.veutGrandTexte({ age: 69, grandTexte: null }), false);
+    verifier("70 ans : texte agrandi", Profil.veutGrandTexte({ age: 70, grandTexte: null }), true);
+    verifier("75 ans, agrandissement refusé", Profil.veutGrandTexte({ age: 75, grandTexte: false }), false);
+    verifier("30 ans, agrandissement choisi", Profil.veutGrandTexte({ age: 30, grandTexte: true }), true);
+    verifier("âge inconnu : texte normal", Profil.veutGrandTexte({ age: null, grandTexte: null }), false);
+
+    // Fiches complètes
+    verifier("chaque fiche a tous ses textes", FichesMacros.liste.filter(function (f) {
+      return !(f.enBref && f.utilite && f.manque && f.exces && f.ou && f.source && f.aTrouver);
+    }).length, 0);
+
+    document.getElementById("bilan").textContent = echecs
+      ? echecs + " échec(s) sur " + total + " tests"
+      : total + " tests réussis";
+  </script>
+</body>
+</html>
