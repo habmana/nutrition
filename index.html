@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Nutrition</title>
+  <meta name="description" content="Comprendre ce que tu manges, sans pression. Conçue par un étudiant en médecine.">
+  <meta name="theme-color" content="#2a1033">
+  <meta name="apple-mobile-web-app-title" content="Nutrition">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icones/icone-180.png">
+  <link rel="icon" type="image/png" href="icones/icone-192.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="ecran"></main>
+  <noscript>Cette application a besoin de JavaScript pour fonctionner.</noscript>
+
+  <!-- L'ordre compte : les règles d'abord, l'application en dernier. -->
+  <script src="regles/regles-sante.js"></script>
+  <script src="regles/fiches-macros.js"></script>
+  <script src="js/imc.js"></script>
+  <script src="js/profil.js"></script>
+  <script src="js/icones.js"></script>
+  <script src="js/accueil.js"></script>
+  <script src="js/comprendre.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
