@@ -13,6 +13,8 @@
   <script src="../regles/fiches-macros.js"></script>
   <script src="../js/imc.js"></script>
   <script src="../js/profil.js"></script>
+  <script src="../js/energie.js"></script>
+  <script src="../js/journal.js"></script>
   <script>
     var total = 0, echecs = 0;
     function verifier(nom, obtenu, attendu) {
@@ -83,7 +85,7 @@
     };
     Profil.enregistrer({ age: 30, tailleCm: 170, poidsKg: 65, objectifs: ["sel", "inconnu"], grossesse: "oui", trouble: "oui" }, fausse);
     verifier("seuls les champs prévus sont enregistrés", JSON.parse(boite[Profil.CLE]),
-      { version: 1, age: 30, tailleCm: 170, poidsKg: 65, grandTexte: null, objectifs: ["sel"] });
+      { version: 1, age: 30, sexe: null, activite: null, energie: false, tailleCm: 170, poidsKg: 65, grandTexte: null, objectifs: ["sel"] });
     Profil.effacer(fausse);
     verifier("effacement complet", Object.keys(boite).length, 0);
     boite[Profil.CLE] = "{abîmé";
@@ -95,6 +97,50 @@
     verifier("75 ans, agrandissement refusé", Profil.veutGrandTexte({ age: 75, grandTexte: false }), false);
     verifier("30 ans, agrandissement choisi", Profil.veutGrandTexte({ age: 30, grandTexte: true }), true);
     verifier("âge inconnu : texte normal", Profil.veutGrandTexte({ age: null, grandTexte: null }), false);
+
+    // Énergie
+    function personne(sexe, age, taille, poids, activite, objectifs) {
+      return Profil.nettoyer({ sexe: sexe, age: age, tailleCm: taille, poidsKg: poids,
+        activite: activite || "moderee", energie: true, objectifs: objectifs || [] });
+    }
+    var femme = Energie.estimer(personne("femme", 25, 165, 72));
+    verifier("femme 25 ans, 165 cm, 72 kg : maintien", femme.maintien, [2250, 2450]);
+    verifier("même femme : déficit léger", femme.deficit, [2000, 2100]);
+    verifier("même femme : surplus léger", femme.surplus, [2450, 2600]);
+    verifier("homme identique : 166 kcal de plus au repos",
+      Energie.repos("homme", 72, 165, 25) - Energie.repos("femme", 72, 165, 25), 166);
+    var homme = Energie.estimer(personne("homme", 25, 165, 72));
+    var inconnu = Energie.estimer(personne("non-precise", 25, 165, 72));
+    verifier("sexe non précisé : du bas femme au haut homme", inconnu.maintien, [femme.maintien[0], homme.maintien[1]]);
+    verifier("IMC 22 : déficit limité à 5-10 %", Energie.estimer(personne("femme", 30, 170, 63.6)).deficit, [2000, 2100]);
+    verifier("75 ans, IMC 20 : pas de déficit", Energie.estimer(personne("femme", 75, 165, 55)).sansDeficit, "poids");
+    verifier("plancher : pas de déficit trop bas", Energie.estimer(personne("femme", 80, 150, 50, "faible")).sansDeficit, "plancher");
+    verifier("IMC 17,6 : aucun chiffre", Energie.estimer(personne("femme", 25, 165, 48)), null);
+    verifier("garde-fou non levé : aucun chiffre",
+      Energie.estimer(Profil.nettoyer({ sexe: "femme", age: 25, tailleCm: 165, poidsKg: 72, activite: "moderee", objectifs: [] })), null);
+    var sousPlancher = 0, sousRepos = 0;
+    ["femme", "homme", "non-precise"].forEach(function (s) {
+      for (var a = 18; a <= 100; a += 6) for (var h = 145; h <= 200; h += 5) for (var k = 40; k <= 160; k += 5) {
+        var qui = personne(s, a, h, k, "faible"), est = Energie.estimer(qui);
+        if (!est || !est.deficit) continue;
+        if (est.deficit[0] < Energie.plancher(s)) sousPlancher++;
+        if (est.deficit[0] < Energie.repos(s === "homme" ? "homme" : "femme", k, h, a)) sousRepos++;
+      }
+    });
+    verifier("aucun déficit sous le plancher", sousPlancher, 0);
+    verifier("aucun déficit sous la dépense au repos", sousRepos, 0);
+
+    // Compteur
+    var midi = new Date(2026, 2, 3, 12).getTime();
+    verifier("changement de mois", Journal.jour(3, midi), "2026-02-28");
+    var carnet = { "2026-03-03": [{ nom: "a", kcal: 9000 }, { nom: "b", kcal: 500 }], "2026-03-02": [{ nom: "c", kcal: 1000 }],
+      "2026-03-01": [{ nom: "d", kcal: 1100 }], "2026-02-28": [{ nom: "e", kcal: 900 }], "2026-01-01": [{ nom: "f", kcal: 100 }] };
+    var net = Journal.nettoyer(carnet, midi);
+    verifier("valeur impossible et vieux jours retirés", [net["2026-03-03"].length, "2026-01-01" in net], [1, false]);
+    var sem = Journal.semaine(net, midi);
+    verifier("moyenne sans la journée en cours", sem, { jours: 3, moyenne: 1000 });
+    verifier("journées très basses repérées", Journal.tresBas(sem, "femme"), true);
+    verifier("deux jours ne suffisent pas", Journal.tresBas({ jours: 2, moyenne: 900 }, "femme"), false);
 
     // Fiches complètes
     verifier("chaque fiche a tous ses textes", FichesMacros.liste.filter(function (f) {
