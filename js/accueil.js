@@ -10,12 +10,16 @@ var Accueil = {
     var el = App.el;
     var brouillon = {
       age: ancien ? ancien.age : null,
+      sexe: ancien ? ancien.sexe : null,
+      activite: ancien ? ancien.activite : null,
+      energie: false,
       tailleCm: ancien ? ancien.tailleCm : null,
       poidsKg: ancien ? ancien.poidsKg : null,
       grandTexte: ancien ? ancien.grandTexte : null,
       objectifs: ancien ? ancien.objectifs.slice() : []
     };
     var reponses = { grossesse: null, trouble: null };
+    var sexeVu = null;
 
     function afficherNombre(n) {
       return n === null ? "" : String(n).replace(".", ",");
@@ -61,14 +65,21 @@ var Accueil = {
     function age() {
       App.montrer([
         App.entete(ancien ? annuler : bienvenue, 1),
-        el("h1", {}, "Quel âge as-tu ?"),
+        el("h1", {}, "Parlons un peu de toi"),
         champ("age", "Ton âge", "ans", afficherNombre(brouillon.age), "numeric"),
+        question("sexe", "Sexe, pour les calculs", [["femme", "Femme"], ["homme", "Homme"], ["non-precise", "Je préfère ne pas préciser"]], brouillon),
+        el("p", { class: "discret" }, "Les besoins en énergie et la répartition entre muscle et masse grasse ne sont pas les mêmes en moyenne."),
         zoneErreur(),
         App.actions([App.bouton("Continuer", function () {
           var n = Imc.lireAge(document.getElementById("age").value);
           if (n === null) return erreur("Indique ton âge en années entières, par exemple 25.", "age");
           if (n < ReglesSante.ageMinimum.valeur) return mineur();
+          if (!brouillon.sexe) return erreur("Choisis une réponse pour le sexe. « Je préfère ne pas préciser » convient aussi.");
           brouillon.age = n;
+          // La question sur la grossesse n'est pas posée aux hommes.
+          if (brouillon.sexe === "homme") reponses.grossesse = "non";
+          else if (sexeVu === "homme") reponses.grossesse = null;
+          sexeVu = brouillon.sexe;
           App.appliquerTexte(brouillon); // agrandi dès maintenant à partir de 70 ans
           questions();
         }, "principal")])
@@ -84,12 +95,13 @@ var Accueil = {
       ]);
     }
 
-    function question(nom, texte) {
-      var options = [["non", "Non"], ["oui", "Oui"], ["sans-reponse", "Je préfère ne pas répondre"]];
+    function question(nom, texte, options, cible) {
+      options = options || [["non", "Non"], ["oui", "Oui"], ["sans-reponse", "Je préfère ne pas répondre"]];
+      cible = cible || reponses;
       return el("fieldset", {}, [el("legend", {}, texte), el("div", { class: "options" }, options.map(function (o) {
         var saisie = el("input", { type: "radio", name: nom, value: o[0] });
-        saisie.checked = reponses[nom] === o[0];
-        saisie.addEventListener("change", function () { reponses[nom] = o[0]; });
+        saisie.checked = cible[nom] === o[0];
+        saisie.addEventListener("change", function () { cible[nom] = o[0]; });
         return el("label", { class: "choix" }, [saisie, el("span", { class: "texte" }, o[1])]);
       }))]);
     }
@@ -99,7 +111,7 @@ var Accueil = {
         App.entete(age, 2),
         el("h1", {}, "Pour te proposer des repères adaptés"),
         el("p", {}, "Ces réponses servent seulement maintenant. Elles ne sont pas enregistrées, et aucun détail ne t'est demandé."),
-        question("grossesse", "Es-tu enceinte, ou allaites-tu ?"),
+        brouillon.sexe === "homme" ? null : question("grossesse", "Es-tu enceinte, ou allaites-tu ?"),
         question("trouble", "As-tu, ou as-tu déjà eu, un trouble alimentaire ?"),
         zoneErreur(),
         App.actions([App.bouton("Continuer", function () {
@@ -115,6 +127,38 @@ var Accueil = {
     function sansMesures() {
       brouillon.tailleCm = null;
       brouillon.poidsKg = null;
+      brouillon.activite = null;
+    }
+
+    // Les chiffres d'énergie demandent deux « non » et un IMC d'au moins 18,5.
+    function energiePossible() {
+      return reponses.grossesse === "non" && reponses.trouble === "non" && brouillon.poidsKg !== null &&
+        Imc.calculer(brouillon.poidsKg, brouillon.tailleCm) >= ReglesSante.imcBas.seuil;
+    }
+
+    function activite() {
+      App.montrer([
+        App.entete(corps, 3),
+        el("h1", {}, "Tes journées sont plutôt…"),
+        el("p", {}, "Cela sert à estimer ton énergie. Choisis ce qui ressemble le plus à une semaine normale."),
+        el("div", { class: "liste", role: "group", "aria-label": "Niveau d'activité" }, ReglesSante.energie.activites.map(function (a) {
+          var c = el("input", { type: "radio", name: "activite", value: a.id });
+          c.checked = brouillon.activite === a.id;
+          c.addEventListener("change", function () { brouillon.activite = a.id; });
+          return el("label", { class: "choix" }, [c, el("span", { class: "texte" }, [a.nom, el("small", {}, a.detail)])]);
+        })),
+        zoneErreur(),
+        App.actions([
+          App.bouton("Continuer", function () {
+            if (!brouillon.activite) return erreur("Choisis une réponse, ou passe cette étape.");
+            objectifs(activite);
+          }, "principal"),
+          App.bouton("Passer cette étape", function () {
+            brouillon.activite = null;
+            objectifs(activite);
+          }, "lien")
+        ])
+      ]);
     }
 
     function conseil() {
@@ -168,8 +212,12 @@ var Accueil = {
 
     function corps() {
       App.montrer([App.entete(mesures, 3)].concat(
-        Accueil.blocCorps(Imc.calculer(brouillon.poidsKg, brouillon.tailleCm), brouillon.age),
-        [App.actions([App.bouton("Continuer", function () { objectifs(corps); }, "principal")])]
+        Accueil.blocCorps(Imc.calculer(brouillon.poidsKg, brouillon.tailleCm), brouillon.age, brouillon.sexe),
+        [App.actions([App.bouton("Continuer", function () {
+          if (energiePossible()) return activite();
+          brouillon.activite = null;
+          objectifs(corps);
+        }, "principal")])]
       ));
     }
 
@@ -214,6 +262,7 @@ var Accueil = {
           brouillon.objectifs = proposes
             .filter(function (o) { return cases[o.id].checked; })
             .map(function (o) { return o.id; });
+          brouillon.energie = energiePossible();
           terminer(brouillon);
         }, "principal")])
       ]);
@@ -223,13 +272,17 @@ var Accueil = {
   },
 
   // Explication masse maigre / masse grasse, avec l'IMC en retrait.
-  blocCorps: function (imc, age) {
+  blocCorps: function (imc, age, sexe) {
     var el = App.el, r = ReglesSante, cat = Imc.categorie(imc);
     return [
       el("h1", {}, "Ton corps ne se résume pas à un nombre"),
       el("p", {}, r.composition.intro),
       el("div", { class: "carte teinte maigre" }, [Icones.creer("muscle"), el("div", {}, [el("h2", {}, "La masse maigre"), el("p", {}, r.composition.maigre)])]),
       el("div", { class: "carte teinte grasse" }, [Icones.creer("masse-grasse"), el("div", {}, [el("h2", {}, "La masse grasse"), el("p", {}, r.composition.grasse)])]),
+      el("section", { class: "carte" }, [
+        el("h2", {}, sexe === "femme" ? "Chez les femmes" : sexe === "homme" ? "Chez les hommes" : "Femmes et hommes"),
+        el("p", {}, r.sexes[sexe || "non-precise"])
+      ]),
       el("p", {}, r.composition.conclusion),
       imc < r.imcBas.seuil
         ? el("p", { class: "conseil" }, r.imcBas.texte)

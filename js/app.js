@@ -113,6 +113,7 @@ var App = {
     App.appliquerTexte(p);
     var choisis = ReglesSante.objectifs.filter(function (o) { return p.objectifs.indexOf(o.id) !== -1; });
     var infos = [];
+    if (p.sexe === "femme" || p.sexe === "homme") infos.push(p.sexe === "femme" ? "Femme" : "Homme");
     if (p.age !== null) infos.push(p.age + " ans");
     if (p.poidsKg !== null) {
       infos.push(String(p.tailleCm).replace(".", ",") + " cm");
@@ -131,6 +132,8 @@ var App = {
       message ? el("p", { class: "conseil", role: "status" }, message) : null,
       App.aideInstallation(),
       App.rangee("fibres", "Comprendre les nutriments", Comprendre.liste, "Utilité, manque et excès, en mots simples."),
+      App.rangee("energie", "Mon énergie", Energie.ecran, "Maintien, déficit et surplus, expliqués."),
+      p.energie ? App.rangee("compteur", "Mon compteur", Journal.ecran, "Noter tes calories, si tu en as envie.") : null,
       el("section", { class: "carte bientot" }, [
         App.pastille("scan"),
         el("div", {}, [el("h2", {}, "Scanner un produit"), el("p", { class: "discret" }, "Bientôt : l'utilité de chaque nutriment, directement sur le produit.")])
@@ -159,18 +162,18 @@ var App = {
 
   corps: function () {
     App.montrer([App.entete(App.principal)].concat(
-      Accueil.blocCorps(Imc.calculer(App.profil.poidsKg, App.profil.tailleCm), App.profil.age)
+      Accueil.blocCorps(Imc.calculer(App.profil.poidsKg, App.profil.tailleCm), App.profil.age, App.profil.sexe)
     ));
   },
 
   confirmerEffacement: function () {
     App.montrer([
       App.el("h1", {}, "Effacer tes données ?"),
-      App.el("p", {}, "Ton profil et tes objectifs seront supprimés de cet appareil. Il ne sera pas possible de les récupérer."),
+      App.el("p", {}, "Ton profil, tes objectifs et ton compteur seront supprimés de cet appareil. Il ne sera pas possible de les récupérer."),
       App.actions([
         App.bouton("Garder mes données", App.principal, "principal"),
         App.bouton("Tout effacer", function () {
-          if (!Profil.effacer()) {
+          if (!Profil.effacer() || !Journal.effacer()) {
             return App.principal("L'effacement n'a pas fonctionné. Tu peux effacer les données de ce site dans les réglages du navigateur.");
           }
           App.profil = null;

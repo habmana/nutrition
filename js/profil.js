@@ -18,10 +18,18 @@ var Profil = {
     var complet = taille !== null && poids !== null;
     var age = nombre(p.age, ReglesSante.ageMinimum.valeur, 120);
     // Un ancien objectif de perte est retiré s'il ne respecte plus les garde-fous.
+    var parmi = function (v, liste) { return liste.indexOf(v) !== -1 ? v : null; };
+    var sexe = parmi(p.sexe, ["femme", "homme", "non-precise"]);
+    var activite = parmi(p.activite, ReglesSante.energie.activites.map(function (a) { return a.id; }));
     var perteOk = complet && Imc.calculer(poids, taille) >= Profil.seuilPerte(age);
     return {
       version: 1,
       age: age,
+      sexe: sexe,
+      activite: activite,
+      // Vrai seulement si tous les garde-fous sont levés. Faux ne dit pas pourquoi.
+      energie: p.energie === true && complet && age !== null && sexe !== null && activite !== null &&
+        Imc.calculer(poids, taille) >= ReglesSante.imcBas.seuil,
       tailleCm: complet ? taille : null,
       poidsKg: complet ? poids : null,
       // true ou false si la personne a choisi, null = automatique selon l'âge
