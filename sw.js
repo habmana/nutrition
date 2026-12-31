@@ -4,7 +4,7 @@
  * Sans Internet, ou s'il est trop lent : on prend la copie gardée sur le téléphone.
  * Le profil n'est pas ici : il reste dans la mémoire du navigateur.
  */
-var CACHE = "nutrition-v1";
+var CACHE = "nutrition-v2";
 var ATTENTE = 3000; // millisecondes avant d'utiliser la copie
 var FICHIERS = [
   "./",
@@ -17,6 +17,8 @@ var FICHIERS = [
   "js/icones.js",
   "js/accueil.js",
   "js/comprendre.js",
+  "js/energie.js",
+  "js/journal.js",
   "js/app.js",
   "icones/icone-180.png",
   "icones/icone-192.png",

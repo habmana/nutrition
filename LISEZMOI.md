@@ -20,6 +20,8 @@ Si tu ajoutes un fichier à l'application, ajoute-le aussi à la liste de `sw.js
 | les textes sur les nutriments | `regles/fiches-macros.js` |
 | les questions et l'ordre des écrans | `js/accueil.js` |
 | l'écran principal, l'effacement | `js/app.js` |
+| l'estimation de l'énergie | `js/energie.js` |
+| le compteur de calories | `js/journal.js` |
 | le calcul de l'IMC | `js/imc.js` |
 | ce qui est enregistré, les garde-fous | `js/profil.js` |
 | ma présentation d'étudiant en médecine | `js/app.js`, partie `auteur` |
@@ -30,15 +32,15 @@ Quand tu as contrôlé une règle dans son document officiel, remplace `aVerifie
 
 ## Vie privée
 
-Âge, taille, poids et objectifs restent dans la mémoire du navigateur. L'IMC est recalculé à chaque fois.
+Âge, sexe, taille, poids, activité, objectifs et compteur (30 jours) restent dans la mémoire du navigateur. L'IMC est recalculé à chaque fois.
 Les réponses sur la grossesse et les troubles alimentaires ne sont jamais enregistrées.
 
 ## Avancement
 
 - [x] 1. Accueil
 - [x] 3a. Volet « Comprendre » : nutriments, manque et excès
-- [ ] 2. Mise en ligne et installation sur iPhone
-- [ ] 3b. Volet « Comprendre » : énergie personnalisée
+- [x] 2. Mise en ligne et installation sur iPhone
+- [x] 3b. Énergie personnalisée, distinction femme / homme, compteur de calories
 - [ ] 4. Recherche et fiche produit
 - [ ] 5. Scan
 - [ ] 6. Aliments bruts Ciqual
